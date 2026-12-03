@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ミアゲテ</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-header-inner">
+      <div class="app-brand">
+        <h1 class="app-title">ミアゲテ</h1>
+        <span class="app-subtitle">受付シミュレーター</span>
+      </div>
+      <!-- ログイン者の情報・管理メニュー（管理者のみ）・ログアウト -->
+      <nav class="app-nav" id="app-nav" aria-label="メニュー">
+        <a href="#contracts" id="nav-contracts" class="btn btn-header" hidden>契約一覧</a>
+        <a href="#stores" id="nav-stores" class="btn btn-header" hidden>店舗管理</a>
+        <a href="#staff" id="nav-staff" class="btn btn-header" hidden>店員管理</a>
+        <span class="app-user" id="hdr-info" hidden>
+          <span class="role-badge" id="hdr-role"></span>
+          <span id="hdr-user"></span>
+        </span>
+        <button type="button" id="btn-logout" class="btn btn-header" hidden>ログアウト</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <div id="app-notice"></div>
+
+    <div id="screen-loading" class="screen loading">データを準備しています…</div>
+
+    <!-- SC01 ログイン -->
+    <section id="screen-login" class="screen" hidden>
+      <div class="card login-card">
+        <h2 class="section-title">ログイン</h2>
+        <div class="tabs" role="tablist" aria-label="ログイン種別">
+          <button type="button" role="tab" id="tab-staff" class="tab" aria-selected="true">店員</button>
+          <button type="button" role="tab" id="tab-admin" class="tab" aria-selected="false">管理者</button>
+        </div>
+        <div id="login-message"></div>
+        <form id="login-form" novalidate>
+          <div class="form-row" id="row-login-id">
+            <label class="form-label" for="login-id">ID<span class="req">必須</span></label>
+            <div class="form-control">
+              <input type="text" id="login-id" autocomplete="username" spellcheck="false">
+              <div class="form-hint" id="login-id-hint"></div>
+              <div class="field-error" id="login-id-error" hidden></div>
+            </div>
+          </div>
+          <div class="form-row" id="row-login-pw">
+            <label class="form-label" for="login-pw">パスワード<span class="req">必須</span></label>
+            <div class="form-control">
+              <input type="password" id="login-pw" autocomplete="current-password">
+              <div class="field-error" id="login-pw-error" hidden></div>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="btn-login" class="btn btn-primary">ログイン</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- SC02 受付トップ -->
+    <section id="screen-top" class="screen" hidden>
+      <div class="top-actions">
+        <button type="button" id="btn-lookup" class="btn btn-primary btn-big">照会</button>
+        <button type="button" id="btn-new" class="btn btn-primary btn-big">新規加入</button>
+      </div>
+      <p class="top-stats">本日の受付件数<strong id="top-today-count">0</strong>件</p>
+      <!-- 自動デモ（管理者・店員とも。仮決め A28） -->
+      <div class="top-demo">
+        <button type="button" id="btn-demo" class="btn">▶ 自動デモ</button>
+        <span class="form-hint">受付の流れ（新規加入・照会・機種変更・オプション変更）を自動で再生します。開始時にデータは初期状態に戻ります</span>
+        <div id="top-demo-message"></div>
+      </div>
+      <!-- データ管理（管理者のみ。仮決め A24） -->
+      <div class="card top-admin" id="top-admin" hidden>
+        <h3 class="section-title">データ管理</h3>
+        <div id="top-data-message"></div>
+        <div class="form-actions top-admin-actions">
+          <button type="button" id="btn-data-reset" class="btn">データ初期化</button>
+          <button type="button" id="btn-data-export" class="btn">エクスポート</button>
+          <button type="button" id="btn-data-import" class="btn">インポート</button>
+          <input type="file" id="data-import-file" accept=".db,application/x-sqlite3,application/octet-stream" hidden>
+        </div>
+        <p class="form-hint">エクスポートしたファイル（.db）をインポートすると、その時点のデータに戻せます</p>
+      </div>
+    </section>
+
+    <!-- SC03 新規加入（1ページ。左：入力、右：料金サマリ） -->
+    <section id="screen-new" class="screen" hidden>
+      <h2 class="page-title">新規加入</h2>
+      <div class="page-2col">
+        <form id="new-form" class="page-main" novalidate>
+          <div class="card">
+            <h3 class="section-title">機種</h3>
+            <div class="form-row">
+              <span class="form-label">機種の種類<span class="req">必須</span></span>
+              <div class="form-control"><div class="tabs tabs-inline" role="tablist" id="cat-tabs" aria-label="機種の種類"></div></div>
+            </div>
+            <div class="form-row">
+              <span class="form-label">機種<span class="req">必須</span></span>
+              <div class="form-control">
+                <div id="device" class="device-list" role="group" aria-label="機種"></div>
+                <div class="field-error" id="device-error" hidden></div>
+              </div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="color">カラー<span class="req">必須</span></label>
+              <div class="form-control"><select id="color" disabled></select></div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="storage">容量／タイプ<span class="req">必須</span></label>
+              <div class="form-control"><select id="storage" disabled></select></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="section-title">料金</h3>
+            <div class="form-row">
+              <label class="form-label" for="plan">料金プラン<span class="req">必須</span></label>
+              <div class="form-control">
+                <select id="plan"></select>
+                <div class="field-error" id="plan-error" hidden></div>
+              </div>
+            </div>
+            <div class="form-row">
+              <span class="form-label">役務情報<span class="req">必須</span></span>
+              <div class="form-control">
+                <div class="choices" id="service-type" role="radiogroup" aria-label="役務情報">
+                  <label><input type="radio" name="service_type" value="DUAL"> デュアル</label>
+                  <label><input type="radio" name="service_type" value="SINGLE"> シングル</label>
+                </div>
+                <div class="form-hint" id="service-hint"></div>
+              </div>
+            </div>
+            <div class="form-row">
+              <span class="form-label">オプションサービス</span>
+              <div class="form-control"><div class="choices choices-col" id="option-list"></div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="section-title">アクセサリ</h3>
+            <div class="form-row">
+              <span class="form-label">アクセサリ数量</span>
+              <div class="form-control">
+                <div class="acc-list" id="acc-list"></div>
+                <div class="form-hint">0〜9 個。0 は購入しません</div>
+                <div class="field-error" id="acc-list-error" hidden></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="section-title">契約者</h3>
+            <div class="form-row">
+              <label class="form-label" for="c-name">氏名（漢字）<span class="req">必須</span></label>
+              <div class="form-control"><input type="text" id="c-name" autocomplete="off" placeholder="例：山田 花子"><div class="field-error" id="c-name-error" hidden></div></div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="c-kana">氏名（カナ）<span class="req">必須</span></label>
+              <div class="form-control"><input type="text" id="c-kana" autocomplete="off" placeholder="例：ヤマダ ハナコ"><div class="field-error" id="c-kana-error" hidden></div></div>
+            </div>
+            <div class="form-row">
+              <span class="form-label">性別<span class="req">必須</span></span>
+              <div class="form-control">
+                <div class="choices" id="c-gender" role="radiogroup" aria-label="性別">
+                  <label><input type="radio" name="c_gender" value="M"> 男性</label>
+                  <label><input type="radio" name="c_gender" value="F"> 女性</label>
+                </div>
+                <div class="field-error" id="c-gender-error" hidden></div>
+              </div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="c-birth">生年月日<span class="req">必須</span></label>
+              <div class="form-control"><input type="text" id="c-birth" autocomplete="off" placeholder="例：1985/04/12" inputmode="numeric"><div class="form-hint">YYYY/MM/DD（18歳以上の方）</div><div class="field-error" id="c-birth-error" hidden></div></div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="c-zip">郵便番号<span class="req">必須</span></label>
+              <div class="form-control"><input type="text" id="c-zip" autocomplete="off" placeholder="例：160-0022" inputmode="numeric"><div class="field-error" id="c-zip-error" hidden></div></div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="c-address">住所<span class="req">必須</span></label>
+              <div class="form-control"><input type="text" id="c-address" autocomplete="off" placeholder="都道府県から建物名まで"><div class="field-error" id="c-address-error" hidden></div></div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="c-tel">連絡先電話番号<span class="req">必須</span></label>
+              <div class="form-control"><input type="text" id="c-tel" autocomplete="off" placeholder="例：090-1234-5678" inputmode="tel"><div class="field-error" id="c-tel-error" hidden></div></div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="c-email">メールアドレス</label>
+              <div class="form-control"><input type="text" id="c-email" autocomplete="off" inputmode="email"><div class="field-error" id="c-email-error" hidden></div></div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="c-iddoc">本人確認書類<span class="req">必須</span></label>
+              <div class="form-control"><select id="c-iddoc"></select><div class="field-error" id="c-iddoc-error" hidden></div></div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="c-pin">暗証番号<span class="req">必須</span></label>
+              <div class="form-control"><input type="password" id="c-pin" autocomplete="new-password" inputmode="numeric" maxlength="4"><div class="form-hint">数字4桁。お客様に入力していただきます（0000・1111 などの同じ数字と 1234 は使えません）</div><div class="field-error" id="c-pin-error" hidden></div></div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="c-pin2">暗証番号（確認）<span class="req">必須</span></label>
+              <div class="form-control"><input type="password" id="c-pin2" autocomplete="new-password" inputmode="numeric" maxlength="4"><div class="field-error" id="c-pin2-error" hidden></div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="section-title">請求先</h3>
+            <div class="form-row">
+              <span class="form-label">請求先<span class="req">必須</span></span>
+              <div class="form-control">
+                <div class="choices" id="billing" role="radiogroup" aria-label="請求先">
+                  <label><input type="radio" name="billing" value="SAME" checked> 契約者と同じ</label>
+                  <label><input type="radio" name="billing" value="OTHER"> その他</label>
+                </div>
+              </div>
+            </div>
+            <div id="billing-other" hidden>
+              <div class="form-row">
+                <label class="form-label" for="b-name">請求先氏名（漢字）<span class="req">必須</span></label>
+                <div class="form-control"><input type="text" id="b-name" autocomplete="off" placeholder="法人名も可"><div class="field-error" id="b-name-error" hidden></div></div>
+              </div>
+              <div class="form-row">
+                <label class="form-label" for="b-kana">請求先氏名（カナ）<span class="req">必須</span></label>
+                <div class="form-control"><input type="text" id="b-kana" autocomplete="off"><div class="field-error" id="b-kana-error" hidden></div></div>
+              </div>
+              <div class="form-row">
+                <label class="form-label" for="b-zip">請求先郵便番号<span class="req">必須</span></label>
+                <div class="form-control"><input type="text" id="b-zip" autocomplete="off" inputmode="numeric"><div class="field-error" id="b-zip-error" hidden></div></div>
+              </div>
+              <div class="form-row">
+                <label class="form-label" for="b-address">請求先住所<span class="req">必須</span></label>
+                <div class="form-control"><input type="text" id="b-address" autocomplete="off"><div class="field-error" id="b-address-error" hidden></div></div>
+              </div>
+              <div class="form-row">
+                <label class="form-label" for="b-tel">請求先電話番号</label>
+                <div class="form-control"><input type="text" id="b-tel" autocomplete="off" inputmode="tel"><div class="field-error" id="b-tel-error" hidden></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="section-title">利用者</h3>
+            <div class="form-row">
+              <span class="form-label">利用者<span class="req">必須</span></span>
+              <div class="form-control">
+                <div class="choices" id="line-user" role="radiogroup" aria-label="利用者">
+                  <label><input type="radio" name="line_user" value="SAME" checked> 契約者と同じ</label>
+                  <label><input type="radio" name="line_user" value="OTHER"> その他</label>
+                </div>
+              </div>
+            </div>
+            <div id="user-other" hidden>
+              <div class="form-row">
+                <label class="form-label" for="u-name">利用者氏名（漢字）<span class="req">必須</span></label>
+                <div class="form-control"><input type="text" id="u-name" autocomplete="off"><div class="field-error" id="u-name-error" hidden></div></div>
+              </div>
+              <div class="form-row">
+                <label class="form-label" for="u-kana">利用者氏名（カナ）<span class="req">必須</span></label>
+                <div class="form-control"><input type="text" id="u-kana" autocomplete="off"><div class="field-error" id="u-kana-error" hidden></div></div>
+              </div>
+              <div class="form-row">
+                <label class="form-label" for="u-birth">利用者生年月日<span class="req">必須</span></label>
+                <div class="form-control">
+                  <input type="text" id="u-birth" autocomplete="off" placeholder="例：2014/08/01" inputmode="numeric">
+                  <div class="notice form-note" id="u-filter-note" hidden>利用者が18歳未満のため、「あんしんフィルター」への加入をおすすめします</div>
+                  <div class="field-error" id="u-birth-error" hidden></div>
+                </div>
+              </div>
+              <div class="form-row">
+                <label class="form-label" for="u-relation">続柄<span class="req">必須</span></label>
+                <div class="form-control"><select id="u-relation"></select><div class="field-error" id="u-relation-error" hidden></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" id="btn-clear" class="btn">クリア</button>
+            <button type="submit" id="btn-register" class="btn btn-primary">登録</button>
+          </div>
+        </form>
+
+        <aside class="summary" aria-label="料金サマリ">
+          <div class="card summary-card">
+            <h3 class="section-title">料金サマリ</h3>
+            <div class="sum-total"><span>月額合計</span><strong id="sum-monthly">¥0</strong></div>
+            <dl class="sum-detail">
+              <dt>料金プラン</dt><dd id="sum-plan">¥0</dd>
+              <dt>オプション</dt><dd id="sum-option">¥0</dd>
+              <dt>デュアル料金</dt><dd id="sum-dual">¥0</dd>
+              <dt>端末分割（<span id="sum-times">24</span>回）</dt><dd id="sum-installment">¥0</dd>
+            </dl>
+            <div class="sum-total"><span>本日のお支払い</span><strong id="sum-today">¥0</strong></div>
+            <dl class="sum-detail">
+              <dt>アクセサリ</dt><dd id="sum-acc">¥0</dd>
+              <dt>事務手数料</dt><dd id="sum-fee">¥0</dd>
+            </dl>
+            <div class="sum-total sum-sub"><span>端末代金（総額）</span><strong id="sum-device">¥0</strong></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- SC05 契約情報（新規加入後・照会後の共通画面） -->
+    <section id="screen-contract" class="screen" hidden>
+      <h2 class="page-title">契約情報</h2>
+      <div id="ci-message" class="notice notice-success" role="status" hidden></div>
+      <div id="ci-status-note" class="notice notice-error" role="alert" hidden></div>
+      <div class="card">
+        <div class="ci-phone-box">
+          <span class="ci-phone-label">電話番号</span>
+          <span id="ci-phone" class="ci-phone"></span>
+        </div>
+        <dl class="info-list">
+          <dt>機種</dt><dd id="ci-device"></dd>
+          <dt>役務情報</dt><dd id="ci-service"></dd>
+          <dt>料金プラン</dt><dd id="ci-plan"></dd>
+          <dt>契約者氏名</dt><dd id="ci-name"></dd>
+          <dt>生年月日</dt><dd id="ci-birth"></dd>
+          <dt>住所</dt><dd id="ci-address"></dd>
+        </dl>
+        <details id="ci-details" class="ci-details">
+          <summary>詳細を表示</summary>
+          <dl class="info-list">
+            <dt>性別</dt><dd id="ci-gender"></dd>
+            <dt>オプション</dt><dd id="ci-options"></dd>
+            <dt>アクセサリ</dt><dd id="ci-accessories"></dd>
+            <dt>請求先</dt><dd id="ci-billing"></dd>
+            <dt>利用者</dt><dd id="ci-user"></dd>
+            <dt>受付店舗</dt><dd id="ci-store"></dd>
+            <dt>契約日</dt><dd id="ci-date"></dd>
+          </dl>
+        </details>
+      </div>
+      <div class="form-actions ci-actions">
+        <button type="button" id="btn-kihen" class="btn btn-primary">機種変更</button>
+        <button type="button" id="btn-option" class="btn btn-primary">オプション変更</button>
+        <button type="button" id="btn-print" class="btn">印刷</button>
+        <button type="button" id="btn-to-top" class="btn">受付トップへ</button>
+      </div>
+    </section>
+
+    <!-- SC04 照会（電話番号＋暗証番号） -->
+    <section id="screen-inquiry" class="screen" hidden>
+      <h2 class="page-title">照会</h2>
+      <div class="card login-card">
+        <div id="inq-message"></div>
+        <form id="inq-form" novalidate>
+          <div class="form-row">
+            <label class="form-label" for="inq-phone">電話番号<span class="req">必須</span></label>
+            <div class="form-control">
+              <input type="text" id="inq-phone" autocomplete="off" inputmode="tel" placeholder="例：020-1234-5678">
+              <div class="form-hint">020 から始まる11桁（ハイフンはあってもなくても可）</div>
+              <div class="field-error" id="inq-phone-error" hidden></div>
+            </div>
+          </div>
+          <div class="form-row">
+            <label class="form-label" for="inq-pin">暗証番号<span class="req">必須</span></label>
+            <div class="form-control">
+              <input type="password" id="inq-pin" autocomplete="off" inputmode="numeric" maxlength="4">
+              <div class="form-hint">数字4桁。お客様に入力していただきます</div>
+              <div class="field-error" id="inq-pin-error" hidden></div>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" id="btn-inq-back" class="btn">受付トップへ</button>
+            <button type="submit" id="btn-inquiry" class="btn btn-primary">照会</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- SC06 機種変更（1ページ。左：入力、右：料金サマリ） -->
+    <section id="screen-kihen" class="screen" hidden>
+      <h2 class="page-title">機種変更</h2>
+      <div id="k-message"></div>
+      <div class="page-2col">
+        <form id="k-form" class="page-main" novalidate>
+          <div class="card">
+            <h3 class="section-title">対象回線</h3>
+            <dl class="info-list" id="k-target">
+              <dt>電話番号</dt><dd id="k-phone"></dd>
+              <dt>契約者氏名</dt><dd id="k-name"></dd>
+            </dl>
+          </div>
+
+          <div class="card">
+            <h3 class="section-title">① 機種</h3>
+            <div class="form-row">
+              <span class="form-label">機種の種類<span class="req">必須</span></span>
+              <div class="form-control"><div class="tabs tabs-inline" role="tablist" id="k-cat-tabs" aria-label="機種の種類"></div></div>
+            </div>
+            <div class="form-row">
+              <span class="form-label">機種<span class="req">必須</span></span>
+              <div class="form-control">
+                <div id="k-device" class="device-list" role="group" aria-label="機種"></div>
+                <div class="field-error" id="k-device-error" hidden></div>
+              </div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="k-color">カラー<span class="req">必須</span></label>
+              <div class="form-control"><select id="k-color" disabled></select></div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="k-storage">容量／タイプ<span class="req">必須</span></label>
+              <div class="form-control"><select id="k-storage" disabled></select></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="section-title">② 料金・役務情報</h3>
+            <div class="form-row">
+              <label class="form-label" for="k-plan">料金プラン<span class="req">必須</span></label>
+              <div class="form-control">
+                <div class="inline-current">
+                  <select id="k-plan"></select>
+                  <span class="current-value" id="k-plan-current"></span>
+                </div>
+                <div class="field-error" id="k-plan-error" hidden></div>
+              </div>
+            </div>
+            <div class="form-row">
+              <span class="form-label">役務情報<span class="req">必須</span></span>
+              <div class="form-control">
+                <div class="choices" id="k-service-type" role="radiogroup" aria-label="役務情報">
+                  <label><input type="radio" name="k_service_type" value="DUAL"> デュアル</label>
+                  <label><input type="radio" name="k_service_type" value="SINGLE"> シングル</label>
+                </div>
+                <div class="form-hint" id="k-service-hint"></div>
+              </div>
+            </div>
+            <div class="form-row">
+              <span class="form-label">オプションサービス</span>
+              <div class="form-control">
+                <div class="choices choices-col" id="k-option-list"></div>
+                <div class="notice notice-info form-note" id="k-release-note" hidden></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="section-title">③ 利用者</h3>
+            <div class="form-row">
+              <span class="form-label">利用者<span class="req">必須</span></span>
+              <div class="form-control">
+                <div class="choices" id="k-line-user" role="radiogroup" aria-label="利用者">
+                  <label><input type="radio" name="k_line_user" value="SAME" checked> 契約者と同じ</label>
+                  <label><input type="radio" name="k_line_user" value="OTHER"> その他</label>
+                </div>
+              </div>
+            </div>
+            <div id="k-user-other" hidden>
+              <div class="form-row">
+                <label class="form-label" for="k-u-name">利用者氏名（漢字）<span class="req">必須</span></label>
+                <div class="form-control"><input type="text" id="k-u-name" autocomplete="off"><div class="field-error" id="k-u-name-error" hidden></div></div>
+              </div>
+              <div class="form-row">
+                <label class="form-label" for="k-u-kana">利用者氏名（カナ）<span class="req">必須</span></label>
+                <div class="form-control"><input type="text" id="k-u-kana" autocomplete="off"><div class="field-error" id="k-u-kana-error" hidden></div></div>
+              </div>
+              <div class="form-row">
+                <label class="form-label" for="k-u-birth">利用者生年月日<span class="req">必須</span></label>
+                <div class="form-control">
+                  <input type="text" id="k-u-birth" autocomplete="off" placeholder="例：2014/08/01" inputmode="numeric">
+                  <div class="notice form-note" id="k-u-filter-note" hidden>利用者が18歳未満のため、「あんしんフィルター」への加入をおすすめします</div>
+                  <div class="field-error" id="k-u-birth-error" hidden></div>
+                </div>
+              </div>
+              <div class="form-row">
+                <label class="form-label" for="k-u-relation">続柄<span class="req">必須</span></label>
+                <div class="form-control"><select id="k-u-relation"></select><div class="field-error" id="k-u-relation-error" hidden></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" id="btn-k-cancel" class="btn">キャンセル</button>
+            <button type="submit" id="btn-k-submit" class="btn btn-primary">変更</button>
+          </div>
+        </form>
+
+        <aside class="summary" aria-label="料金サマリ">
+          <div class="card summary-card">
+            <h3 class="section-title">料金サマリ（変更後）</h3>
+            <div class="sum-total"><span>月額合計</span><strong id="k-sum-monthly">¥0</strong></div>
+            <dl class="sum-detail">
+              <dt>料金プラン</dt><dd id="k-sum-plan">¥0</dd>
+              <dt>オプション</dt><dd id="k-sum-option">¥0</dd>
+              <dt>デュアル料金</dt><dd id="k-sum-dual">¥0</dd>
+              <dt>端末分割（<span id="k-sum-times">24</span>回）</dt><dd id="k-sum-installment">¥0</dd>
+            </dl>
+            <div class="sum-total"><span>本日のお支払い</span><strong id="k-sum-today">¥0</strong></div>
+            <dl class="sum-detail">
+              <dt>事務手数料</dt><dd id="k-sum-fee">¥0</dd>
+            </dl>
+            <div class="sum-total sum-sub"><span>端末代金（総額）</span><strong id="k-sum-device">¥0</strong></div>
+            <p class="form-hint">機種・カラー・容量を変えない場合、端末代金はかかりません</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- SC07 オプション変更（1ページ。機種は表示のみ） -->
+    <section id="screen-option" class="screen" hidden>
+      <h2 class="page-title">オプション変更</h2>
+      <div id="o-message"></div>
+      <div class="page-2col">
+        <form id="o-form" class="page-main" novalidate>
+          <div class="card">
+            <h3 class="section-title">対象回線</h3>
+            <dl class="info-list" id="o-target">
+              <dt>電話番号</dt><dd id="o-phone"></dd>
+              <dt>契約者氏名</dt><dd id="o-name"></dd>
+              <dt>機種</dt><dd id="o-device"></dd>
+            </dl>
+            <p class="form-hint">機種はこの画面では変更できません（機種変更から行ってください）</p>
+          </div>
+
+          <div class="card">
+            <h3 class="section-title">① 料金</h3>
+            <div class="form-row">
+              <label class="form-label" for="o-plan">料金プラン<span class="req">必須</span></label>
+              <div class="form-control">
+                <div class="inline-current">
+                  <select id="o-plan"></select>
+                  <span class="current-value" id="o-plan-current"></span>
+                </div>
+                <div class="field-error" id="o-plan-error" hidden></div>
+              </div>
+            </div>
+            <div class="form-row">
+              <span class="form-label">オプションサービス</span>
+              <div class="form-control"><div class="choices choices-col" id="o-option-list"></div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="section-title">② アクセサリ</h3>
+            <div class="form-row">
+              <span class="form-label">アクセサリ保有数</span>
+              <div class="form-control">
+                <div class="acc-list" id="o-acc-list"></div>
+                <div class="form-hint">変更後の保有数（0〜9 個）。増えた分をお支払いいただきます（減らしても返金はありません）</div>
+                <div class="field-error" id="o-acc-list-error" hidden></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" id="btn-o-cancel" class="btn">キャンセル</button>
+            <button type="submit" id="btn-o-submit" class="btn btn-primary">変更</button>
+          </div>
+        </form>
+
+        <aside class="summary" aria-label="料金サマリ">
+          <div class="card summary-card">
+            <h3 class="section-title">料金サマリ（変更後）</h3>
+            <div class="sum-total"><span>月額合計</span><strong id="o-sum-monthly">¥0</strong></div>
+            <dl class="sum-detail">
+              <dt>料金プラン</dt><dd id="o-sum-plan">¥0</dd>
+              <dt>オプション</dt><dd id="o-sum-option">¥0</dd>
+              <dt>デュアル料金</dt><dd id="o-sum-dual">¥0</dd>
+              <dt>端末分割（<span id="o-sum-times">24</span>回）</dt><dd id="o-sum-installment">¥0</dd>
+            </dl>
+            <div class="sum-total"><span>本日のお支払い</span><strong id="o-sum-today">¥0</strong></div>
+            <dl class="sum-detail">
+              <dt>追加アクセサリ</dt><dd id="o-sum-acc">¥0</dd>
+              <dt>事務手数料</dt><dd id="o-sum-fee">¥0</dd>
+            </dl>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- SC09 契約一覧（管理者のみ） -->
+    <section id="screen-contracts" class="screen" hidden>
+      <h2 class="page-title">契約一覧</h2>
+      <div class="card">
+        <form id="cl-form" class="list-toolbar" novalidate>
+          <div class="form-row">
+            <label class="form-label" for="cl-keyword">キーワード</label>
+            <div class="form-control"><input type="text" id="cl-keyword" autocomplete="off" placeholder="電話番号・氏名・カナ"></div>
+          </div>
+          <div class="form-row">
+            <label class="form-label" for="cl-store">店舗</label>
+            <div class="form-control"><select id="cl-store"></select></div>
+          </div>
+          <div class="form-actions"><button type="submit" id="btn-cl-search" class="btn btn-primary">検索</button></div>
+        </form>
+        <div class="list-head"><span id="cl-total"></span><span class="form-hint">行をクリックすると詳細と受付履歴を表示します</span></div>
+        <div class="table-wrap">
+          <table class="data-table data-table-click" id="cl-table">
+            <thead><tr><th>電話番号</th><th>契約者</th><th>機種</th><th>料金プラン</th><th>受付店舗</th><th>状態</th><th>最終更新</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="list-empty" id="cl-empty" hidden>該当する契約はありません</p>
+        <div class="pager"><button type="button" id="cl-prev" class="btn">前へ</button><span id="cl-page"></span><button type="button" id="cl-next" class="btn">次へ</button></div>
+      </div>
+    </section>
+
+    <!-- SC11 店舗管理（管理者のみ） -->
+    <section id="screen-stores" class="screen" hidden>
+      <h2 class="page-title">店舗管理</h2>
+      <div class="card">
+        <form id="st-form" class="list-toolbar" novalidate>
+          <div class="form-row">
+            <label class="form-label" for="st-keyword">キーワード</label>
+            <div class="form-control"><input type="text" id="st-keyword" autocomplete="off" placeholder="店舗コード・店舗名・都道府県・住所"></div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="btn-st-search" class="btn btn-primary">検索</button>
+            <button type="button" id="btn-st-add" class="btn btn-primary">追加</button>
+          </div>
+        </form>
+        <p class="form-hint" id="st-add-note"></p>
+        <div class="list-head"><span id="st-total"></span><span class="form-hint">行をクリックすると編集できます</span></div>
+        <div class="table-wrap">
+          <table class="data-table data-table-click" id="st-table">
+            <thead><tr><th>コード</th><th>店舗名</th><th>都道府県</th><th>住所</th><th>電話番号</th><th class="num">店員数</th><th class="num">契約数</th><th>状態</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="list-empty" id="st-empty" hidden>該当する店舗はありません</p>
+        <div class="pager"><button type="button" id="st-prev" class="btn">前へ</button><span id="st-page"></span><button type="button" id="st-next" class="btn">次へ</button></div>
+      </div>
+    </section>
+
+    <!-- SC13 店員管理（管理者のみ） -->
+    <section id="screen-staff" class="screen" hidden>
+      <h2 class="page-title">店員管理</h2>
+      <div class="card">
+        <div class="list-toolbar">
+          <div class="form-row">
+            <label class="form-label" for="sf-store">店舗</label>
+            <div class="form-control"><select id="sf-store"></select></div>
+          </div>
+          <div class="form-actions"><button type="button" id="btn-sf-add" class="btn btn-primary">追加</button></div>
+        </div>
+        <p class="form-hint" id="sf-add-note"></p>
+        <div class="list-head"><span id="sf-total"></span><span class="form-hint">行をクリックすると編集できます</span></div>
+        <div class="table-wrap">
+          <table class="data-table data-table-click" id="sf-table">
+            <thead><tr><th>店員ID</th><th>氏名</th><th>カナ</th><th>役職</th><th>状態</th><th>最終ログイン</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="list-empty" id="sf-empty" hidden>この店舗には店員がいません</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">本システムはデモ用のシミュレーションです。実在の企業・サービスとは関係ありません</footer>
+
+  <!-- 自動デモ：字幕バー（画面上部）と操作バー（画面下部）。js/demo.js が表示を切り替える -->
+  <div id="demo-caption" class="demo-caption" role="status" aria-live="polite" hidden>
+    <span id="demo-caption-step" class="demo-caption-step"></span>
+    <span id="demo-caption-text" class="demo-caption-text"></span>
+    <button type="button" id="btn-demo-caption-close" class="btn btn-small" hidden>閉じる</button>
+  </div>
+  <div id="demo-bar" class="demo-bar" role="toolbar" aria-label="自動デモの操作" hidden>
+    <span class="demo-bar-title">自動デモ再生中</span>
+    <button type="button" id="btn-demo-pause" class="btn">一時停止</button>
+    <label class="demo-speed-label" for="demo-speed">速度</label>
+    <select id="demo-speed">
+      <option value="0.5">0.5倍</option>
+      <option value="1" selected>1倍</option>
+      <option value="2">2倍</option>
+    </select>
+    <button type="button" id="btn-demo-stop" class="btn btn-danger">停止</button>
+  </div>
+
+  <!-- SC10 契約詳細・受付履歴（管理者のみ） -->
+  <dialog id="contract-dialog" class="dialog dialog-wide" aria-labelledby="cd-title">
+    <h3 id="cd-title" class="section-title">契約詳細・受付履歴</h3>
+    <div id="cd-message"></div>
+    <div class="ci-phone-box"><span class="ci-phone-label">電話番号</span><span id="cd-phone" class="ci-phone"></span></div>
+    <dl class="info-list">
+      <dt>状態</dt><dd id="cd-status"></dd>
+      <dt>機種</dt><dd id="cd-device"></dd>
+      <dt>役務情報</dt><dd id="cd-service"></dd>
+      <dt>料金プラン</dt><dd id="cd-plan"></dd>
+      <dt>契約者</dt><dd id="cd-name"></dd>
+      <dt>生年月日</dt><dd id="cd-birth"></dd>
+      <dt>住所</dt><dd id="cd-address"></dd>
+      <dt>オプション</dt><dd id="cd-options"></dd>
+      <dt>アクセサリ</dt><dd id="cd-accessories"></dd>
+      <dt>請求先</dt><dd id="cd-billing"></dd>
+      <dt>利用者</dt><dd id="cd-user"></dd>
+      <dt>受付店舗</dt><dd id="cd-store"></dd>
+      <dt>契約日</dt><dd id="cd-date"></dd>
+      <dt>暗証番号</dt><dd><span id="cd-pin-state"></span> <button type="button" id="btn-cd-unlock" class="btn btn-small" hidden>暗証番号ロック解除</button></dd>
+    </dl>
+    <h4 class="sub-title">受付履歴</h4>
+    <div id="cd-history" class="history"></div>
+    <div class="form-actions"><button type="button" id="btn-cd-close" class="btn">閉じる</button></div>
+  </dialog>
+
+  <!-- SC12 店舗登録・編集（管理者のみ） -->
+  <dialog id="store-dialog" class="dialog" aria-labelledby="sd-title">
+    <h3 id="sd-title" class="section-title">店舗の登録</h3>
+    <div id="sd-error"></div>
+    <form id="sd-form" novalidate>
+      <div class="form-row">
+        <span class="form-label">店舗コード</span>
+        <div class="form-control"><span id="sd-code" class="readonly-value"></span><div class="form-hint">自動で採番します</div></div>
+      </div>
+      <div class="form-row">
+        <label class="form-label" for="sd-name">店舗名<span class="req">必須</span></label>
+        <div class="form-control"><input type="text" id="sd-name" autocomplete="off"><div class="field-error" id="sd-name-error" hidden></div></div>
+      </div>
+      <div class="form-row">
+        <label class="form-label" for="sd-pref">都道府県<span class="req">必須</span></label>
+        <div class="form-control"><select id="sd-pref"></select><div class="field-error" id="sd-pref-error" hidden></div></div>
+      </div>
+      <div class="form-row">
+        <label class="form-label" for="sd-address">住所<span class="req">必須</span></label>
+        <div class="form-control"><input type="text" id="sd-address" autocomplete="off" placeholder="市区町村から"><div class="field-error" id="sd-address-error" hidden></div></div>
+      </div>
+      <div class="form-row">
+        <label class="form-label" for="sd-tel">電話番号<span class="req">必須</span></label>
+        <div class="form-control"><input type="text" id="sd-tel" autocomplete="off" inputmode="tel" placeholder="例：03-5100-1003"><div class="field-error" id="sd-tel-error" hidden></div></div>
+      </div>
+      <div class="form-row">
+        <span class="form-label">状態<span class="req">必須</span></span>
+        <div class="form-control">
+          <div class="choices" role="radiogroup" aria-label="状態">
+            <label><input type="radio" name="sd_status" value="OPEN" checked> 営業中</label>
+            <label><input type="radio" name="sd_status" value="CLOSED"> 停止</label>
+          </div>
+          <div class="form-hint">停止中の店舗の店員はログインできません</div>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="button" id="btn-sd-delete" class="btn btn-danger">削除</button>
+        <span class="spacer"></span>
+        <button type="button" id="btn-sd-cancel" class="btn">キャンセル</button>
+        <button type="submit" id="btn-sd-save" class="btn btn-primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- SC14 店員登録・編集（管理者のみ） -->
+  <dialog id="staff-dialog" class="dialog" aria-labelledby="fd-title">
+    <h3 id="fd-title" class="section-title">店員の登録</h3>
+    <div id="fd-error"></div>
+    <form id="fd-form" novalidate>
+      <div class="form-row">
+        <span class="form-label">店舗</span>
+        <div class="form-control"><span id="fd-store" class="readonly-value"></span></div>
+      </div>
+      <div class="form-row">
+        <span class="form-label">店員ID</span>
+        <div class="form-control"><span id="fd-id" class="readonly-value"></span><div class="form-hint">自動で採番します</div></div>
+      </div>
+      <div class="form-row">
+        <span class="form-label">役職<span class="req">必須</span></span>
+        <div class="form-control">
+          <div class="choices" role="radiogroup" aria-label="役職">
+            <label><input type="radio" name="fd_role" value="MANAGER"> 店長</label>
+            <label><input type="radio" name="fd_role" value="STAFF" checked> スタッフ</label>
+          </div>
+        </div>
+      </div>
+      <div class="form-row">
+        <label class="form-label" for="fd-name">氏名<span class="req">必須</span></label>
+        <div class="form-control"><input type="text" id="fd-name" autocomplete="off" placeholder="例：佐藤 翔太"><div class="field-error" id="fd-name-error" hidden></div></div>
+      </div>
+      <div class="form-row">
+        <label class="form-label" for="fd-kana">氏名（カナ）<span class="req">必須</span></label>
+        <div class="form-control"><input type="text" id="fd-kana" autocomplete="off" placeholder="例：サトウ ショウタ"><div class="field-error" id="fd-kana-error" hidden></div></div>
+      </div>
+      <div class="form-row">
+        <label class="form-label" for="fd-pw">パスワード<span class="req" id="fd-pw-req">必須</span></label>
+        <div class="form-control"><input type="password" id="fd-pw" autocomplete="new-password"><div class="form-hint" id="fd-pw-hint">4〜32文字</div><div class="field-error" id="fd-pw-error" hidden></div></div>
+      </div>
+      <div class="form-row">
+        <span class="form-label">状態<span class="req">必須</span></span>
+        <div class="form-control">
+          <div class="choices" role="radiogroup" aria-label="状態">
+            <label><input type="radio" name="fd_status" value="ACTIVE" checked> 有効</label>
+            <label><input type="radio" name="fd_status" value="INACTIVE"> 無効</label>
+          </div>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="button" id="btn-fd-delete" class="btn btn-danger">削除</button>
+        <button type="button" id="btn-fd-reset" class="btn">パスワード初期化</button>
+        <span class="spacer"></span>
+        <button type="button" id="btn-fd-cancel" class="btn">キャンセル</button>
+        <button type="submit" id="btn-fd-save" class="btn btn-primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- SC08 確認ダイアログ（新規加入の登録内容／変更の差分。共通部品） -->
+  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
+    <h3 id="confirm-title" class="section-title"></h3>
+    <div id="confirm-body" class="confirm-body"></div>
+    <div id="confirm-amounts" class="confirm-amounts"></div>
+    <div id="confirm-error"></div>
+    <div class="form-actions">
+      <button type="button" id="btn-confirm-back" class="btn">戻る</button>
+      <button type="button" id="btn-confirm-ok" class="btn btn-primary">OK</button>
+    </div>
+  </dialog>
+
+  <!-- file:// で動かすため、通常の script タグで順番に読み込む（ES Module・fetch・wasm は使わない） -->
+  <script src="lib/sql-asm.js"></script>
+  <script src="sql/01_ddl.js"></script>
+  <script src="sql/02_dml_init.js"></script>
+  <script src="sql/03_dml_business.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/repo.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/form_parts.js"></script>
+  <script src="js/screen_new.js"></script>
+  <script src="js/screen_contract.js"></script>
+  <script src="js/screen_inquiry.js"></script>
+  <script src="js/screen_kihen.js"></script>
+  <script src="js/screen_option.js"></script>
+  <script src="js/screen_admin_contracts.js"></script>
+  <script src="js/screen_admin_stores.js"></script>
+  <script src="js/screen_admin_staff.js"></script>
+  <script src="js/demo_scenario.js"></script>
+  <script src="js/demo.js"></script>
+</body>
+</html>
